@@ -35,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Brand />
             <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <Link href="/#how-it-works" className="nav-link">How it works</Link>
+              <Link href="/guide" className="nav-link">Guide</Link>
               <Link href="/playground" className="nav-link">Playground <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} className="inline" aria-hidden="true" /></Link>
               <ThemeToggle />
               <FloatingCat />
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Brand />
           <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-5">
             <Link href="/#how-it-works" className="nav-link">How it works</Link>
+            <Link href="/guide" className="nav-link">Guide</Link>
             <Link href="/playground" className="nav-link">Playground</Link>
             <a href="https://github.com/" className="nav-link">GitHub <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} className="inline" aria-hidden="true" /></a>
           </nav>

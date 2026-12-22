@@ -6,6 +6,8 @@ Trace is a browser-based playground for exploring Git objects, the index, and re
 
 Install dependencies with `npm ci` and start the development server with `npm run dev`. On Windows PowerShell, use `npm.cmd` if script execution is disabled. Run `npm run build` and `npm run typecheck` to verify the application.
 
+Open **Guide** in the site navigation or visit [`/guide`](http://localhost:3000/guide) on the local development server for the first-commit walkthrough and command reference.
+
 ## Playground commands
 
 | Command | What Trace models |
