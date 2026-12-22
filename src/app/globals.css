@@ -1,0 +1,73 @@
+﻿/* Generated using AppDeploy UI skill */
+@import "tailwindcss";
+
+@theme {
+  --color-page: #0c0f0e;
+  --color-panel: #111613;
+  --color-line: #29332e;
+  --color-ink: #edf4ef;
+  --color-muted: #abb8b0;
+  --color-accent: #76e8b8;
+  --breakpoint-layout: 56rem;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
+}
+
+@layer base {
+  :root { color-scheme: dark; }
+  body { @apply flex min-h-screen flex-col bg-page font-sans text-ink; }
+  main { @apply flex-1; }
+  code { @apply font-mono; }
+  h1, h2 { @apply leading-[1.04] font-semibold tracking-[-.055em]; }
+  h2 { @apply text-[clamp(2rem,4vw,3.2rem)]; }
+  :focus-visible { @apply outline-2 outline-offset-4 outline-accent; }
+}
+
+@layer components {
+  .frame { @apply mx-auto w-[calc(100%-2rem)] max-w-6xl sm:w-[calc(100%-3rem)]; }
+  .skip { @apply absolute top-4 left-4 z-10 -translate-y-[200%] bg-page p-2 focus:translate-y-0; }
+  .site-header { @apply border-b border-line; }
+  .header-inner, .site-footer { @apply flex flex-wrap items-center justify-between gap-4 py-5; }
+  .site-footer { @apply border-t border-line; }
+  .brand { @apply inline-flex items-center gap-1.5 text-lg font-semibold; }
+  .nav-link { @apply text-sm text-muted hover:text-accent; }
+  .hero { @apply grid items-center gap-8 py-[clamp(4rem,10vw,8rem)] layout:grid-cols-[minmax(0,.95fr)_minmax(0,1.18fr)] layout:gap-[clamp(2rem,6vw,6rem)]; }
+  .hero h1 { @apply text-[clamp(3.1rem,6.9vw,6rem)]; }
+  .hero-break { @apply hidden layout:inline; }
+  .eyebrow { @apply mb-[1.15rem] font-mono text-xs tracking-[.13em] text-accent uppercase; }
+  .lede { @apply mt-5 max-w-[44ch] leading-relaxed text-muted; }
+  .actions { @apply mt-7 flex flex-wrap gap-3; }
+  .button { @apply inline-flex items-center justify-center gap-3 rounded-lg border border-transparent px-4 py-2.5 text-sm font-semibold transition-colors motion-reduce:transition-none; }
+  .primary { @apply bg-accent text-[#082719] hover:bg-[#a0f4cf]; }
+  .secondary { @apply border-line hover:border-muted; }
+  .preview { @apply min-w-0 max-w-[38rem] rounded-xl border border-line bg-panel shadow-[0_16px_50px_#0005]; }
+  .preview-header, .preview-command, .preview-note { @apply px-4 py-3.5; }
+  .preview-header { @apply flex flex-wrap justify-between gap-2 border-b border-line font-mono text-xs; }
+  .signal { @apply size-2 rounded-full bg-accent; }
+  .muted { @apply text-muted; }
+  .preview-command { @apply bg-[#0e1210] text-sm; }
+  .preview-command span { @apply mr-1.5 text-accent; }
+  .preview-stores { @apply grid gap-2 p-4 min-[28rem]:grid-cols-3; }
+  .store { @apply grid gap-1 rounded-lg border border-line p-2.5; }
+  .store h3, .store small { @apply text-xs text-muted; }
+  .store code { @apply text-xs wrap-anywhere; }
+  .store-active { @apply border-[#3e8064] bg-[#14271e]; }
+  .store-active code, .history-label code { @apply text-accent; }
+  .history { @apply mx-4 mb-4 rounded-lg border border-line p-3; }
+  .history-label, .history-track { @apply flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 text-xs; }
+  .history-track { @apply mt-1.5; }
+  .preview-note { @apply border-t border-line text-sm text-muted; }
+  .section { @apply border-t border-line py-[clamp(2.5rem,6vw,4.5rem)]; }
+  .stages, .features { @apply mt-6 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3; }
+  .stages li, .features li { @apply bg-panel p-5; }
+  .stages code { @apply mb-3 block text-xs text-accent; }
+  .stages h3, .features h3 { @apply font-semibold; }
+  .stages p, .features p { @apply mt-1.5 text-sm leading-relaxed text-muted; }
+  .final-cta { @apply flex flex-wrap items-center justify-between gap-6 border-t border-line py-13; }
+  .playground { @apply py-[clamp(3rem,8vw,6rem)]; }
+  .playground h1 { @apply text-[clamp(2.5rem,5vw,4rem)]; }
+  .playground .preview { @apply mt-8; }
+}
