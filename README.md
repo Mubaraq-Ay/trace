@@ -1,0 +1,32 @@
+# Trace
+
+Trace is a browser-based playground for exploring Git objects, the index, and references.
+
+## Run locally
+
+Install dependencies with `npm ci` and start the development server with `npm run dev`. On Windows PowerShell, use `npm.cmd` if script execution is disabled. Run `npm run build` and `npm run typecheck` to verify the application.
+
+## Playground commands
+
+| Command | What Trace models |
+| --- | --- |
+| `git init` | Initialize the workspace with symbolic `HEAD` pointing at `refs/heads/main`. |
+| `git add <file>` | Record a blob and update the index entry for the named starter file. |
+| `git commit -m "message"` | Build a tree from the index, write a commit, and advance the current branch. |
+| `git status` or `git status --short` | Show staged changes, unstaged changes, and untracked paths in short format. |
+| `git diff` | Compare the index with tracked working files. |
+| `git diff --staged` | Compare the index with HEAD, or an empty tree before the first commit. |
+| `git diff <from> <to>` | Compare two commit trees. Use branch names, commit IDs, `HEAD`, or `HEAD^`. |
+| `git branch` | List local branch references and mark the current branch. |
+| `git branch <name>` | Create a branch at the current commit. |
+
+The sandbox provides two editable UTF-8 files in the repository root. It supports one file per add command and single-line quoted commit messages. The simulation uses standard Git object serialization with SHA-1 object IDs, a fixed example identity, and UTC timestamps. Use HTTPS or localhost for the browser's Web Crypto API.
+
+The playground models a local repository in browser memory. Closing or reloading the page starts a fresh example. File creation, nested paths, deletion, switches, merges, hooks, remotes, and other command options are outside the current command set. Playback presents conceptual steps through a command's effects. Real Git manages details such as index locks and on-disk storage separately.
+
+## Code layout
+
+- `src/lib/git/repository.ts` defines repository state and read helpers.
+- `src/lib/git/commands.ts` produces command results and repository snapshots.
+- `src/components/playground-workspace.tsx` applies the final state and renders the selected playback snapshot.
+

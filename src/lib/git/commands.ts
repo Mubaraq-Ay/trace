@@ -1,9 +1,11 @@
 import { localBranches, type IndexEntry, type RepositoryState } from "./repository";
 
+import { compareCommits, shortStatus, stagedChanges, unstagedChanges, type Comparison } from "./changes";
+
 type Focus = "references" | "index" | "objects" | "history";
 
 export type CommandStep = { detail: string; state: RepositoryState; focus?: Focus };
-export type CommandResult = { purpose: string; why: string; steps: CommandStep[]; output?: string[] };
+export type CommandResult = { purpose: string; why: string; steps: CommandStep[]; output?: string[]; outputLabel?: string; comparison?: Comparison };
 
 const encode = new TextEncoder();
 
@@ -68,8 +70,43 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
   const add = /^git\s+add\s+([^\s]+)$/.exec(command);
   const commit = /^git\s+commit\s+-m\s+(?:"([^"\r\n]*)"|'([^'\r\n]*)')$/.exec(command);
   const branch = /^git\s+branch(?:\s+(\S+))?$/.exec(command);
-  if (!add && !commit && !branch) throw new Error('Try git init, git add <file>, git commit -m "message", or git branch [name].');
+  const status = /^git\s+status(?:\s+--short)?$/.test(command);
+  const diff = /^git\s+diff(?:\s+(\S+)(?:\s+(\S+))?)?$/.exec(command);
+  if (!add && !commit && !branch && !status && !diff) throw new Error("Try a command from the suggestions below.");
   if (!state.head) throw new Error("Initialize the repository with git init first.");
+
+  if (status) {
+    const output = shortStatus(state);
+    return {
+      purpose: "See which files changed.",
+      why: "Trace shows short status: the first column compares HEAD with the index; the second compares the index with the working copy. A means added, M means modified, D means deleted, and ?? means untracked.",
+      steps: [{ detail: output.length ? "Git compares the snapshots and checks for untracked files." : "The working directory and index are clean.", state }],
+      output,
+      outputLabel: "Short status",
+    };
+  }
+
+  if (diff) {
+    const [, from, to] = diff;
+    let comparison: Comparison;
+    if (!from) {
+      comparison = { from: "Index", to: "Working directory", files: unstagedChanges(state) };
+    } else if ((from === "--staged" || from === "--cached") && !to) {
+      comparison = { from: "HEAD", to: "Index", files: stagedChanges(state) };
+    } else if (to && !from.startsWith("-") && !to.startsWith("-")) {
+      comparison = compareCommits(state, from, to);
+    } else {
+      throw new Error("Try git diff, git diff --staged, or git diff <from> <to>.");
+    }
+    return {
+      purpose: "Compare " + comparison.from + " with " + comparison.to + ".",
+      why: !from ? "This shows unstaged edits to indexed files. Use git status to see untracked files."
+        : to ? "Comparing two commits shows what changed between their trees."
+        : "This shows what the index would contribute to the next commit.",
+      steps: [{ detail: "Git compares file contents from the two snapshots.", state }],
+      comparison,
+    };
+  }
 
   if (branch) {
     const name = branch[1];

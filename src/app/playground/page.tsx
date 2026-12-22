@@ -11,12 +11,25 @@ export default function Playground() {
       <p className="lede">Try a command and step through the repository changes. Edit index.html before your first commit to see which version Git records.</p>
       <PlaygroundWorkspace />
       <details className="mt-5 rounded-lg border border-line bg-panel p-4 text-sm">
+        <summary className="cursor-pointer font-semibold">Try it: commit a file you edited after staging</summary>
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-muted">
+          <li>Reset the workspace. The index already holds the original <code>index.html</code>.</li>
+          <li>Edit the heading in <code>index.html</code>. Predict which heading the first commit will capture.</li>
+          <li>Run <code>git commit -m "First snapshot"</code> and step through the tree and commit creation.</li>
+          <li>Compare the working copy with the index entry, then expand the tree in the object store to see its blob ID.</li>
+        </ol>
+        <details className="mt-3">
+          <summary className="cursor-pointer text-accent">Reveal answer</summary>
+          <p className="mt-1 text-muted">The commit captures the original heading. The tree points to the blob already in the index. The newer heading stays in the working copy until you stage it.</p>
+        </details>
+      </details>
+      <details className="mt-5 rounded-lg border border-line bg-panel p-4 text-sm">
         <summary className="cursor-pointer font-semibold">Try it: leave a branch at an earlier commit</summary>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-muted">
           <li>Reset the workspace and run <code>git commit -m "First snapshot"</code>.</li>
           <li>Run <code>git branch lesson</code> and finish stepping through the command.</li>
           <li>Edit <code>index.html</code>, run <code>git add index.html</code>, and then run <code>git commit -m "Update page"</code>.</li>
-          <li>Run <code>git branch</code> and see which branch has the asterisk. In the graph, compare where <code>main</code> and <code>lesson</code> point.</li>
+          <li>Predict which branch moved. Run <code>git branch</code>, then check the graph and the asterisk in the branch listing.</li>
         </ol>
       </details>
       <section className="mt-10" aria-labelledby="walkthrough-title">

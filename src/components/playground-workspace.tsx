@@ -7,6 +7,8 @@ import { createExampleRepository, createUninitializedWorkspace, editWorkingFile,
 import { runCommand, type CommandResult } from "../lib/git/commands";
 
 import { CommitHistory } from "./commit-history";
+import { CommandWalkthrough } from "./command-walkthrough";
+import { GitTerm } from "./git-term";
 
 const firstPath = "index.html";
 
@@ -15,7 +17,8 @@ export function PlaygroundWorkspace() {
   const [selectedPath, setSelectedPath] = useState(firstPath);
   const [notice, setNotice] = useState("");
   const [input, setInput] = useState("");
-  const [result, setResult] = useState<CommandResult>();
+  const [execution, setExecution] = useState<{ command: string; result: CommandResult }>();
+  const result = execution?.result;
   const [stepIndex, setStepIndex] = useState(0);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
@@ -25,8 +28,14 @@ export function PlaygroundWorkspace() {
   const files = Object.keys(repository.workingDirectory);
   const branch = repository.head?.replace("refs/heads/", "");
   const tip = repository.head ? repository.refs[repository.head] : undefined;
+  const tipObject = tip ? repository.objects[tip] : undefined;
   const suggestions = repository.head
-    ? ["git add " + selectedPath, 'git commit -m "Save snapshot"', "git branch", ...(tip ? ["git branch lesson"] : [])]
+    ? [
+        "git status", "git diff", "git diff --staged", "git add " + selectedPath,
+        'git commit -m "Save snapshot"', "git branch",
+        ...(tip ? ["git branch lesson"] : []),
+        ...(tipObject?.type === "commit" && tipObject.parent ? ["git diff HEAD^ HEAD"] : []),
+      ]
     : ["git init"];
 
   async function submitCommand(event: FormEvent<HTMLFormElement>) {
@@ -36,7 +45,7 @@ export function PlaygroundWorkspace() {
     setError("");
     try {
       const next = await runCommand(current, input);
-      setResult(next);
+      setExecution({ command: input.trim(), result: next });
       setStepIndex(0);
       setRepository(next.steps[next.steps.length - 1].state);
     } catch (failure) {
@@ -52,7 +61,7 @@ export function PlaygroundWorkspace() {
 
   function resetWorkspace(fromScratch = false) {
     setRepository(fromScratch ? createUninitializedWorkspace() : createExampleRepository());
-    setResult(undefined);
+    setExecution(undefined);
     setError("");
     setInput("");
     setSelectedPath(firstPath);
@@ -65,6 +74,7 @@ export function PlaygroundWorkspace() {
         <div>
           <h2 id="workspace-title" className="text-lg tracking-tight">Repository workspace</h2>
           <p className="mt-1 font-mono text-xs text-muted">{branch ? "HEAD → " + branch + " · " + (tip ? tip.slice(0, 7) : "Unborn branch") : "Git is not initialized"}</p>
+          <GitTerm term="HEAD" />
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="button secondary cursor-pointer disabled:opacity-60" disabled={running} onClick={() => resetWorkspace(true)}>
@@ -103,22 +113,7 @@ export function PlaygroundWorkspace() {
           ))}
         </div>
         {error && <p role="alert" className="mt-3 text-sm text-ink">{error}</p>}
-        {result && (
-          <div className="mt-4 rounded-md border border-line p-3">
-            <p className="text-sm font-semibold">{result.purpose}</p>
-            <p role="status" className="mt-1 text-sm text-muted">{step?.detail}</p>
-            {result.output && result.output.length > 0 && (
-              <pre aria-label="Branch listing" className="mt-2 rounded bg-terminal p-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap">{result.output.join("\n")}</pre>
-            )}
-            <p className="mt-2 text-sm text-muted">{result.why}</p>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="mr-2 font-mono text-xs text-muted">{stepIndex + 1} / {result.steps.length}</span>
-              <button type="button" className="button secondary disabled:opacity-60" disabled={stepIndex === 0} onClick={() => setStepIndex(stepIndex - 1)}>Previous</button>
-              <button type="button" className="button secondary disabled:opacity-60" disabled={!inspecting} onClick={() => setStepIndex(stepIndex + 1)}>Next step</button>
-              {inspecting && <button type="button" className="button secondary" onClick={() => setStepIndex(result.steps.length - 1)}>Show result</button>}
-            </div>
-          </div>
-        )}
+        {execution && <CommandWalkthrough command={execution.command} result={execution.result} stepIndex={stepIndex} onStep={setStepIndex} />}
       </div>
 
       <div className="grid layout:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
@@ -148,7 +143,7 @@ export function PlaygroundWorkspace() {
               const content = event.currentTarget.value;
               setRepository((current) => editWorkingFile(current, selectedPath, content));
               setNotice("");
-              setResult(undefined);
+              setExecution(undefined);
             }}
             spellCheck={false}
             rows={7}
@@ -159,22 +154,29 @@ export function PlaygroundWorkspace() {
         <div className="min-w-0 divide-y divide-line">
           <section className={"p-4 sm:p-5" + highlight("index")} aria-labelledby="index-title">
             <h3 id="index-title" className="font-semibold">Staging area</h3>
-            <p className="my-2 text-sm text-muted">Inspect the file versions Git has in the index.</p>
-            {Object.keys(repository.index).length === 0 && <p className="text-sm text-muted">The index has no entries.</p>}
-            {Object.entries(repository.index).map(([path, entry]) => (
-              <details key={path} className="rounded-md border border-line">
-                <summary className="cursor-pointer rounded-md px-3 py-2 text-sm">
-                  <code>{path}</code> <span className="text-xs text-muted">· Index entry</span>
-                </summary>
-                <div className="border-t border-line p-3">
-                  <p className="mb-2 font-mono text-xs wrap-anywhere text-muted">{entry.mode} · {entry.objectId}</p>
-                  <pre className="rounded bg-terminal p-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap">{stagedContent(repository, entry)}</pre>
-                </div>
-              </details>
-            ))}
+            <GitTerm term="index" />
+            <div className="mt-2 space-y-2">
+              {Object.keys(repository.index).length === 0 && <p className="text-sm text-muted">The index has no entries.</p>}
+              {Object.entries(repository.index).map(([path, entry]) => (
+                <details key={path} className="rounded-md border border-line">
+                  <summary className="cursor-pointer rounded-md px-3 py-2 text-sm">
+                    <code>{path}</code> <span className="text-xs text-muted">· Index entry</span>
+                  </summary>
+                  <div className="border-t border-line p-3">
+                    <p className="mb-2 font-mono text-xs wrap-anywhere text-muted">{entry.mode} · {entry.objectId}</p>
+                    <pre className="rounded bg-terminal p-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap">{stagedContent(repository, entry)}</pre>
+                  </div>
+                </details>
+              ))}
+            </div>
           </section>
           <section className={"p-4 sm:p-5" + highlight("objects")} aria-labelledby="objects-title">
             <h3 id="objects-title" className="font-semibold">Object store</h3>
+            <div className="flex flex-wrap gap-x-4">
+              <GitTerm term="blob" />
+              <GitTerm term="tree" />
+              <GitTerm term="commit" />
+            </div>
             {Object.keys(repository.objects).length === 0 && <p className="mt-2 text-sm text-muted">No objects yet.</p>}
             <ul className="mt-2 space-y-1">
               {Object.entries(repository.objects).map(([id, object]) => (
@@ -200,6 +202,7 @@ export function PlaygroundWorkspace() {
           </section>
           <section className={"p-4 sm:p-5" + highlight("history")} aria-labelledby="history-title">
             <h3 id="history-title" className="font-semibold">Commit history</h3>
+            <GitTerm term="branch" />
             <CommitHistory repository={repository} />
           </section>
         </div>
