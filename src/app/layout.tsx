@@ -4,7 +4,10 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUpRight01Icon, GitBranchIcon } from "@hugeicons/core-free-icons";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
+import { ThemeToggle } from "../components/theme-toggle";
 import "./globals.css";
+
+const restoreTheme = 'try { if (localStorage.getItem("trace-theme") === "light") document.documentElement.dataset.theme = "light"; } catch {}';
 
 export const metadata: Metadata = {
   title: "Trace — Git, under the hood",
@@ -22,7 +25,8 @@ function Brand() {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={GeistSans.variable + " " + GeistMono.variable}>
+    <html lang="en" suppressHydrationWarning className={GeistSans.variable + " " + GeistMono.variable}>
+      <head><script dangerouslySetInnerHTML={{ __html: restoreTheme }} /></head>
       <body>
         <a className="skip" href="#content">Skip to content</a>
         <header className="site-header">
@@ -31,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <Link href="/#how-it-works" className="nav-link">How it works</Link>
               <Link href="/playground" className="nav-link">Playground <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} className="inline" aria-hidden="true" /></Link>
+              <ThemeToggle />
             </nav>
           </div>
         </header>
