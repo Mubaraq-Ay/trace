@@ -43,6 +43,10 @@ Trace supports `HEAD@{n}`, branch reflog selectors such as `main@{1}`, and `ORIG
 
 Select a branch label in the commit graph to inspect its tip. Follow **Tree** to see the snapshot's paths and modes, then select the blob for a path to read its contents. Commit details also link to each parent, and index entries link directly to their staged blobs. The explorer shows objects from the selected walkthrough step.
 
+## Prediction exercises
+
+Under **Predict what Git will do**, choose an exercise, select an answer, and run the example. The exercise uses the same simulator as the playground and starts from its own prepared state. Read the outcome, step through the command, or use **Try again** to reset the exercise.
+
 ## Code layout
 
 - `src/lib/git/repository.ts` defines repository state and read helpers.

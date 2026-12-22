@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { PlaygroundWorkspace } from "../../components/playground-workspace";
 import { RepositoryPreview } from "../../components/repository-preview";
 
+import { PredictionExercises } from "../../components/prediction-exercises";
+
 export const metadata: Metadata = { title: "Playground — Trace" };
 
 export default function Playground() {
@@ -10,6 +12,7 @@ export default function Playground() {
       <h1>Playground</h1>
       <p className="lede">Try a command and step through the repository changes. Edit index.html before your first commit to see which version Git records.</p>
       <PlaygroundWorkspace />
+      <PredictionExercises />
       <details className="mt-5 rounded-lg border border-line bg-panel p-4 text-sm">
         <summary className="cursor-pointer font-semibold">Try it: commit a file you edited after staging</summary>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-muted">
