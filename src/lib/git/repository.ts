@@ -22,6 +22,10 @@ export type RepositoryState = {
   head: string | null;
   reflogs: Record<string, ReflogEntry[]>;
   origHead?: string;
+  origin?: {
+    refs: Record<string, string>;
+    objects: Record<string, GitObject>;
+  };
   merge?: {
     target: string;
     conflicts: Record<string, { base?: IndexEntry; ours?: IndexEntry; theirs?: IndexEntry }>;
@@ -148,7 +152,7 @@ export function resolveCommit(state: RepositoryState, revision: string) {
   const named = revision === "HEAD" ? tip
     : revision === "ORIG_HEAD" ? state.origHead
     : revision === "HEAD^" && head?.type === "commit" ? head.parent
-    : state.refs["refs/heads/" + revision];
+    : state.refs["refs/heads/" + revision] ?? state.refs["refs/remotes/" + revision];
   if (named) return named;
   if (/^[a-f0-9]{4,40}$/i.test(revision)) {
     const matches = Object.keys(state.objects).filter((id) => id.startsWith(revision.toLowerCase()));

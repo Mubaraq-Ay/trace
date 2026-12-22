@@ -25,6 +25,13 @@ function describeChanges(before: RepositoryState, after: RepositoryState) {
       rows.push({ label: ref, before: before.refs[ref] ?? "No tip", after: after.refs[ref] ?? "No tip" });
     }
   }
+  const beforeRemote = before.origin?.refs ?? {};
+  const afterRemote = after.origin?.refs ?? {};
+  for (const ref of new Set([...Object.keys(beforeRemote), ...Object.keys(afterRemote)])) {
+    if (beforeRemote[ref] !== afterRemote[ref]) {
+      rows.push({ label: "Origin · " + ref, before: beforeRemote[ref] ?? "No tip", after: afterRemote[ref] ?? "No tip" });
+    }
+  }
   for (const path of new Set([...Object.keys(before.index), ...Object.keys(after.index)])) {
     const oldId = before.index[path]?.objectId;
     const newId = after.index[path]?.objectId;

@@ -54,6 +54,15 @@ export default function Playground() {
         </ol>
         <p className="mt-2 text-muted">The reflog records commit positions. Working edits discarded by restore or a hard reset may be lost.</p>
       </details>
+      <details className="mt-5 rounded-lg border border-line bg-panel p-4 text-sm">
+        <summary className="cursor-pointer font-semibold">Try it: fetch a collaborator’s commit</summary>
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-muted">
+          <li>Reset the workspace, add a simulated origin, and make your first commit on <code>main</code>.</li>
+          <li>Run <code>git push origin main</code>, then select <strong>Simulate collaborator commit</strong>. Check which of the three tips moved.</li>
+          <li>Run <code>git fetch origin</code>. Inspect the new <code>origin/main</code> tip in the graph and compare it with local <code>main</code>.</li>
+          <li>Run <code>git merge origin/main</code> to update local <code>main</code> and bring the collaborator’s file into the workspace.</li>
+        </ol>
+      </details>
       <section className="mt-10" aria-labelledby="walkthrough-title">
         <h2 id="walkthrough-title" className="text-2xl">How staging works</h2>
         <RepositoryPreview />

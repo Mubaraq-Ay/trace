@@ -1,8 +1,15 @@
 import { ancestors, localBranches, type RepositoryState } from "../lib/git/repository";
 
+import { originPrefix } from "../lib/git/remote";
+
 export function CommitHistory({ repository, onInspect }: { repository: RepositoryState; onInspect: (id: string) => void }) {
   const branches = localBranches(repository);
-  const commits = ancestors(repository, branches.map((branch) => branch.tip));
+  const pointers = [
+    ...branches.map((branch) => ({ ...branch, remote: false })),
+    ...Object.entries(repository.refs).filter(([ref]) => ref.startsWith(originPrefix)).map(([ref, tip]) =>
+      ({ name: ref.slice("refs/remotes/".length), tip, current: false, remote: true })),
+  ];
+  const commits = ancestors(repository, pointers.map((pointer) => pointer.tip));
 
   if (commits.length === 0) {
     return <p className="mt-2 text-sm text-muted">No commits yet. Create a commit to start the history.</p>;
@@ -51,9 +58,9 @@ export function CommitHistory({ repository, onInspect }: { repository: Repositor
               )}
             </div>}
             <ul className="mb-1 flex flex-wrap gap-1 empty:hidden" aria-label="Branch tips">
-              {branches.filter((branch) => branch.tip === commit.id).map((branch) => (
-                <li key={branch.name} className="max-w-full rounded border border-highlight-line bg-highlight px-1.5 py-0.5 font-mono text-xs wrap-anywhere text-accent">
-                  <button type="button" className="cursor-pointer text-left hover:underline" aria-label={"Inspect " + branch.name + " branch tip"} onClick={() => onInspect(branch.tip)}>
+              {pointers.filter((branch) => branch.tip === commit.id).map((branch) => (
+                <li key={branch.name + (branch.remote ? ":remote" : ":local")} className="max-w-full rounded border border-highlight-line bg-highlight px-1.5 py-0.5 font-mono text-xs wrap-anywhere text-accent">
+                  <button type="button" className="cursor-pointer text-left hover:underline" aria-label={branch.remote ? "Inspect remote-tracking " + branch.name : "Inspect " + branch.name + " branch tip"} onClick={() => onInspect(branch.tip)}>
                     {branch.current ? "HEAD → " : ""}{branch.name}
                   </button>
                 </li>

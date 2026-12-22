@@ -5,12 +5,15 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ReplayIcon } from "@hugeicons/core-free-icons";
 import { createExampleRepository, createUninitializedWorkspace, editWorkingFile, localBranches, stagedContent, workingFileStatus } from "../lib/git/repository";
 import { runCommand, type CommandResult } from "../lib/git/commands";
+import { collaboratorWorkspace, originPrefix } from "../lib/git/remote";
 
 import { CommitHistory } from "./commit-history";
 import { CommandWalkthrough } from "./command-walkthrough";
 import { GitTerm } from "./git-term";
 
 import { ObjectExplorer } from "./object-explorer";
+
+import { RemoteRepository } from "./remote-repository";
 
 const firstPath = "index.html";
 
@@ -52,6 +55,8 @@ export function PlaygroundWorkspace() {
         ...(activePath && Object.hasOwn(repository.index, activePath) ? ["git restore " + activePath] : []),
         ...(tip && !otherBranches.some((branch) => branch.name === "lesson") && branch !== "lesson" ? ["git branch lesson"] : []),
         ...otherBranches.flatMap((entry) => ["git switch " + entry.name, "git merge " + entry.name]),
+        ...(repository.origin ? ["git fetch origin", ...(tip ? ["git push origin " + branch] : [])] : []),
+        ...Object.keys(repository.refs).filter((ref) => ref.startsWith(originPrefix)).map((ref) => "git merge " + ref.slice("refs/remotes/".length)),
         ...(tipObject?.type === "commit" && tipObject.parent ? ["git diff HEAD^ HEAD"] : []),
       ]
     : ["git init"];
@@ -68,6 +73,35 @@ export function PlaygroundWorkspace() {
       setRepository(next.steps[next.steps.length - 1].state);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Command could not run.");
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  function connectOrigin() {
+    setExecution(undefined);
+    setError("");
+    setRepository({ ...current, origin: { refs: {}, objects: {} } });
+    setNotice("An empty simulated origin is ready.");
+  }
+
+  async function advanceOrigin() {
+    setRunning(true);
+    setError("");
+    try {
+      let peer = collaboratorWorkspace(current);
+      const path = Object.hasOwn(peer.index, "README.md") ? "README.md" : "index.html";
+      const note = path.endsWith(".html") ? "<p>A collaborator updated the remote.</p>" : "A collaborator updated the remote.";
+      peer = editWorkingFile(peer, path, (peer.workingDirectory[path] ?? "") + "\n" + note + "\n");
+      for (const command of ["git add " + path, 'git commit -m "Collaborator update"']) {
+        const next = await runCommand(peer, command);
+        peer = next.steps[next.steps.length - 1].state;
+      }
+      setRepository({ ...current, origin: { refs: peer.refs, objects: peer.objects } });
+      setExecution(undefined);
+      setNotice("A collaborator advanced origin's main branch. Fetch to update your tracking ref.");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "The collaborator commit failed.");
     } finally {
       setRunning(false);
     }
@@ -135,6 +169,8 @@ export function PlaygroundWorkspace() {
         {execution && <CommandWalkthrough command={execution.command} result={execution.result} stepIndex={stepIndex} onStep={setStepIndex} />}
       </div>
 
+      <RemoteRepository repository={repository} disabled={running || inspecting} highlighted={step?.focus === "remote"}
+        onConnect={connectOrigin} onAdvance={advanceOrigin} onInspect={inspectObject} />
       <div className="grid layout:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <section className={"min-w-0 border-b border-line p-4 sm:p-5 layout:border-r layout:border-b-0" + highlight("working")} aria-labelledby="files-title">
           <h3 id="files-title" className="font-semibold">Working directory</h3>

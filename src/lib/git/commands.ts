@@ -6,7 +6,9 @@ import { mergeRelationship, threeWayMerge, updateFiles } from "./merge";
 
 import { resetSnapshots, restorePath, type ResetMode } from "./undo";
 
-type Focus = "references" | "index" | "objects" | "history" | "working";
+import { fetchOrigin, pushOrigin } from "./remote";
+
+type Focus = "references" | "index" | "objects" | "history" | "working" | "remote";
 
 export type CommandStep = { detail: string; state: RepositoryState; focus?: Focus };
 export type CommandResult = { purpose: string; why: string; steps: CommandStep[]; output?: string[]; outputLabel?: string; comparison?: Comparison };
@@ -81,8 +83,40 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
   const restore = /^git\s+restore\s+(?:(--staged)\s+)?(?:--\s+)?([^\s-]\S*)$/.exec(command);
   const reset = /^git\s+reset(?:\s+--(soft|mixed|hard))?(?:\s+([^\s-]\S*))?$/.exec(command);
   const reflog = /^git\s+reflog(?:\s+show(?:\s+([^\s-]\S*))?)?$/.exec(command);
-  if (!add && !commit && !branch && !status && !diff && !switchBranch && !merge && !restore && !reset && !reflog) throw new Error("Try a command from the suggestions below.");
+  const fetch = /^git\s+fetch\s+origin$/.test(command);
+  const push = /^git\s+push\s+origin\s+([^\s-]\S*)$/.exec(command);
+  if (!add && !commit && !branch && !status && !diff && !switchBranch && !merge && !restore && !reset && !reflog && !fetch && !push) throw new Error("Try a command from the suggestions below.");
   if (!state.head) throw new Error("Initialize the repository with git init first.");
+
+  if (fetch) {
+    const next = fetchOrigin(state);
+    return {
+      purpose: "Fetch commits and references from origin.",
+      why: "Remote-tracking refs record the last observed remote tips. Fetch refreshes them without switching branches or integrating changes.",
+      steps: [before, {
+        detail: "Git stores the objects reachable from origin's branches and updates the matching refs/remotes/origin entries. Local branches, index, and files stay in place.",
+        state: next,
+        focus: "remote",
+      }],
+    };
+  }
+
+  if (push) {
+    const name = push[1];
+    const next = pushOrigin(state, name);
+    const ref = "refs/heads/" + name;
+    return {
+      purpose: "Push the local " + name + " branch to origin.",
+      why: "A push creates or advances the branch in the remote repository. Git refuses an update that would drop commits from the remote branch.",
+      steps: [before, {
+        detail: state.origin?.refs[ref] === next.origin.refs[ref]
+          ? "The remote branch is already up to date. The local tracking reference points to the pushed commit."
+          : "Origin stores the reachable objects and updates its branch. The matching local remote-tracking ref also moves.",
+        state: next,
+        focus: "remote",
+      }],
+    };
+  }
 
   if (restore) {
     const [, staged, path] = restore;
@@ -195,7 +229,8 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
   if (merge) {
     if (state.merge) throw new Error("Finish the current merge before starting another.");
     const name = merge[1];
-    const target = state.refs["refs/heads/" + name];
+    const localTarget = state.refs["refs/heads/" + name];
+    const target = localTarget ?? state.refs["refs/remotes/" + name];
     const current = state.refs[state.head];
     if (!current || !target) throw new Error("Both branches need a commit before merging in Trace.");
     const relationship = mergeRelationship(state, current, target);
@@ -228,7 +263,7 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
         }],
       };
     }
-    const committed = await recordCommit(combined, "Merge branch '" + name + "'", now, "merge " + name + ": Merge made by the 'ort' strategy.");
+    const committed = await recordCommit(combined, (localTarget ? "Merge branch '" : "Merge remote-tracking branch '") + name + "'", now, "merge " + name + ": Merge made by the 'ort' strategy.");
     return {
       ...committed,
       purpose,

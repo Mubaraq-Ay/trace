@@ -24,7 +24,7 @@ Install dependencies with `npm ci` and start the development server with `npm ru
 
 The sandbox provides two editable UTF-8 files in the repository root. It supports one file per add command and single-line quoted commit messages. The simulation uses standard Git object serialization with SHA-1 object IDs, a fixed example identity, and UTC timestamps. Use HTTPS or localhost for the browser's Web Crypto API.
 
-The playground models a local repository in browser memory. Closing or reloading the page starts a fresh example. File creation, nested paths, deletion, detached HEAD, merge options, hooks, remotes, and other command options are outside the current command set. Playback presents conceptual steps through a command's effects. Real Git manages details such as index locks and on-disk storage separately.
+The playground models a local repository in browser memory. Closing or reloading the page starts a fresh example. File creation, nested paths, deletion, detached HEAD, merge options, hooks, real network remotes, and other command options are outside the current command set. Playback presents conceptual steps through a command's effects. Real Git manages details such as index locks and on-disk storage separately.
 
 Trace teaches text merges with a single common base. Its line comparison and conflict hunk boundaries can differ from Git's merge strategy. For a conflict, edit the marked file, stage it with `git add <file>`, then run `git commit -m "Resolve merge"`. The index view exposes the available stages and the two parent links appear in the history. Reset the workspace to start the exercise over.
 
@@ -46,6 +46,16 @@ Select a branch label in the commit graph to inspect its tip. Follow **Tree** to
 ## Prediction exercises
 
 Under **Predict what Git will do**, choose an exercise, select an answer, and run the example. The exercise uses the same simulator as the playground and starts from its own prepared state. Read the outcome, step through the command, or use **Try again** to reset the exercise.
+
+## Practice with a simulated remote
+
+Add the empty simulated `origin` in the workspace. Commit on `main`, then run `git push origin main`. Select **Simulate collaborator commit** to advance the remote branch from a separate checkout. Compare the remote tip with the local `origin/main` tracking ref.
+
+- `git fetch origin` copies the objects reachable from origin's branch tips and refreshes local tracking refs. It leaves local branches and working files in place.
+- `git merge origin/main` integrates the fetched tip into the current branch.
+- `git push origin <branch>` creates or fast-forwards the same branch on origin and refreshes its local tracking ref. A non-fast-forward push is rejected.
+
+The simulation keeps both repositories in memory. It models branch references and reachable objects without modeling network negotiation, tags, force pushes, or authentication.
 
 ## Code layout
 
