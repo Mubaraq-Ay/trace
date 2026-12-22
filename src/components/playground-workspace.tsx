@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ReplayIcon } from "@hugeicons/core-free-icons";
-import { createExampleRepository, createUninitializedWorkspace, editWorkingFile, stagedContent, workingFileStatus } from "../lib/git/repository";
+import { createExampleRepository, createUninitializedWorkspace, editWorkingFile, localBranches, stagedContent, workingFileStatus } from "../lib/git/repository";
 import { runCommand, type CommandResult } from "../lib/git/commands";
 
 import { CommitHistory } from "./commit-history";
@@ -26,14 +26,17 @@ export function PlaygroundWorkspace() {
   const inspecting = result !== undefined && stepIndex < result.steps.length - 1;
   const repository = step?.state ?? current;
   const files = Object.keys(repository.workingDirectory);
+  const activePath = files.includes(selectedPath) ? selectedPath : files[0];
+  const otherBranches = localBranches(repository).filter((entry) => !entry.current);
   const branch = repository.head?.replace("refs/heads/", "");
   const tip = repository.head ? repository.refs[repository.head] : undefined;
   const tipObject = tip ? repository.objects[tip] : undefined;
   const suggestions = repository.head
     ? [
-        "git status", "git diff", "git diff --staged", "git add " + selectedPath,
+        "git status", "git diff", "git diff --staged", ...(activePath ? ["git add " + activePath] : []),
         'git commit -m "Save snapshot"', "git branch",
-        ...(tip ? ["git branch lesson"] : []),
+        ...(tip && !otherBranches.some((branch) => branch.name === "lesson") && branch !== "lesson" ? ["git branch lesson"] : []),
+        ...otherBranches.flatMap((entry) => ["git switch " + entry.name, "git merge " + entry.name]),
         ...(tipObject?.type === "commit" && tipObject.parent ? ["git diff HEAD^ HEAD"] : []),
       ]
     : ["git init"];
@@ -124,7 +127,7 @@ export function PlaygroundWorkspace() {
               <li key={path}>
                 <button
                   type="button"
-                  aria-pressed={path === selectedPath}
+                  aria-pressed={path === activePath}
                   onClick={() => setSelectedPath(path)}
                   className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border border-transparent px-3 py-2 text-left text-sm hover:border-line aria-pressed:border-highlight-line aria-pressed:bg-highlight"
                 >
@@ -134,27 +137,43 @@ export function PlaygroundWorkspace() {
               </li>
             ))}
           </ul>
-          <label htmlFor="working-file" className="block text-sm text-muted">Edit <code>{selectedPath}</code></label>
+          {activePath ? <div><label htmlFor="working-file" className="block text-sm text-muted">Edit <code>{activePath}</code></label>
           <textarea
             id="working-file"
-            value={repository.workingDirectory[selectedPath]}
+            value={repository.workingDirectory[activePath]}
             readOnly={inspecting || running}
             onChange={(event) => {
               const content = event.currentTarget.value;
-              setRepository((current) => editWorkingFile(current, selectedPath, content));
+              setRepository((current) => editWorkingFile(current, activePath, content));
               setNotice("");
               setExecution(undefined);
             }}
             spellCheck={false}
             rows={7}
             className="mt-2 block w-full resize-y rounded-md border border-line bg-terminal p-3 font-mono text-sm leading-relaxed"
-          />
+          /></div> : <p className="text-sm text-muted">No working files.</p>}
         </section>
 
         <div className="min-w-0 divide-y divide-line">
           <section className={"p-4 sm:p-5" + highlight("index")} aria-labelledby="index-title">
             <h3 id="index-title" className="font-semibold">Staging area</h3>
             <GitTerm term="index" />
+            {repository.merge && (
+              <div className="my-2 rounded border border-highlight-line p-2 text-sm">
+                <p className="font-semibold">Merge in progress</p>
+                <p className="mt-1 text-muted">MERGE_HEAD → <code>{repository.merge.target.slice(0, 7)}</code></p>
+                {Object.entries(repository.merge.conflicts).map(([path, stages]) => (
+                  <details key={path} className="mt-2">
+                    <summary className="cursor-pointer"><code>{path}</code> · Unmerged</summary>
+                    <ul className="mt-1 text-xs wrap-anywhere text-muted">
+                      {([[1, "Base", stages.base], [2, "Current", stages.ours], [3, "Incoming", stages.theirs]] as const).map(([stage, label, entry]) => entry && (
+                        <li key={stage}>Stage {stage} · {label} · <code>{entry.objectId}</code></li>
+                      ))}
+                    </ul>
+                  </details>
+                ))}
+              </div>
+            )}
             <div className="mt-2 space-y-2">
               {Object.keys(repository.index).length === 0 && <p className="text-sm text-muted">The index has no entries.</p>}
               {Object.entries(repository.index).map(([path, entry]) => (
@@ -192,6 +211,7 @@ export function PlaygroundWorkspace() {
                         <p>{object.message}</p>
                         <p>Tree {object.tree}</p>
                         {object.parent && <p>Parent {object.parent}</p>}
+                        {object.mergeParent && <p>Second parent {object.mergeParent}</p>}
                         <p>Author and committer {object.identity}</p>
                       </div>
                     )}

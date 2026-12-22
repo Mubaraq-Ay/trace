@@ -10,7 +10,7 @@ export type IndexEntry = {
 
 type GitObject = BlobObject
   | { type: "tree"; entries: [string, IndexEntry][] }
-  | { type: "commit"; tree: string; parent?: string; message: string; identity: string };
+  | { type: "commit"; tree: string; parent?: string; mergeParent?: string; message: string; identity: string };
 
 export type RepositoryState = {
   workingDirectory: Record<string, string>;
@@ -18,6 +18,10 @@ export type RepositoryState = {
   objects: Record<string, GitObject>;
   refs: Record<string, string>;
   head: string | null;
+  merge?: {
+    target: string;
+    conflicts: Record<string, { base?: IndexEntry; ours?: IndexEntry; theirs?: IndexEntry }>;
+  };
 };
 
 const starterHtml = "<h1>Hello Git</h1>\n";
@@ -54,6 +58,7 @@ export function editWorkingFile(state: RepositoryState, path: string, content: s
 }
 
 export function workingFileStatus(state: RepositoryState, path: string) {
+  if (state.merge && Object.hasOwn(state.merge.conflicts, path)) return "Merge conflict";
   const entry = state.index[path];
   if (!entry) return "Untracked";
   return state.workingDirectory[path] === stagedContent(state, entry)
@@ -82,4 +87,30 @@ export function currentHistory(state: RepositoryState) {
     id = object.parent;
   }
   return history;
+}
+
+export function commitEntries(state: RepositoryState, id: string | undefined) {
+  const commit = id ? state.objects[id] : undefined;
+  const tree = commit?.type === "commit" ? state.objects[commit.tree] : undefined;
+  return tree?.type === "tree" ? Object.fromEntries(tree.entries) : {};
+}
+
+export function ancestors(state: RepositoryState, tips: string[]) {
+  const visited = new Set<string>();
+  const history: ReturnType<typeof currentHistory> = [];
+  const pending = tips.map((id) => ({ id, expanded: false }));
+  while (pending.length) {
+    const { id, expanded } = pending.pop()!;
+    const commit = state.objects[id];
+    if (commit?.type !== "commit") continue;
+    if (expanded) {
+      history.push({ id, ...commit });
+    } else if (!visited.has(id)) {
+      visited.add(id);
+      pending.push({ id, expanded: true });
+      if (commit.parent) pending.push({ id: commit.parent, expanded: false });
+      if (commit.mergeParent) pending.push({ id: commit.mergeParent, expanded: false });
+    }
+  }
+  return history.reverse();
 }

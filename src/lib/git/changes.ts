@@ -1,4 +1,4 @@
-import { stagedContent, type RepositoryState } from "./repository";
+import { commitEntries, stagedContent, type RepositoryState } from "./repository";
 
 type Snapshot = Record<string, string>;
 export type FileChange = { path: string; before: string | undefined; after: string | undefined };
@@ -15,10 +15,7 @@ function indexSnapshot(state: RepositoryState): Snapshot {
 }
 
 function commitSnapshot(state: RepositoryState, id: string | undefined): Snapshot {
-  const commit = id ? state.objects[id] : undefined;
-  const tree = commit?.type === "commit" ? state.objects[commit.tree] : undefined;
-  if (tree?.type !== "tree") return {};
-  return indexSnapshot({ ...state, index: Object.fromEntries(tree.entries) });
+  return indexSnapshot({ ...state, index: commitEntries(state, id) });
 }
 
 function compare(before: Snapshot, after: Snapshot): FileChange[] {
@@ -52,10 +49,15 @@ function flag(change: FileChange) {
 export function shortStatus(state: RepositoryState) {
   const staged = new Map(stagedChanges(state).map((change) => [change.path, flag(change)]));
   const unstaged = new Map(unstagedChanges(state).map((change) => [change.path, flag(change)]));
-  const tracked = Array.from(new Set([...staged.keys(), ...unstaged.keys()])).sort();
-  const untracked = Object.keys(state.workingDirectory).filter((path) => !Object.hasOwn(state.index, path)).sort();
+  const conflicts = state.merge?.conflicts ?? {};
+  const tracked = Array.from(new Set([...staged.keys(), ...unstaged.keys(), ...Object.keys(conflicts)])).sort();
+  const untracked = Object.keys(state.workingDirectory).filter((path) => !Object.hasOwn(state.index, path) && !Object.hasOwn(conflicts, path)).sort();
   return [
-    ...tracked.map((path) => (staged.get(path) ?? " ") + (unstaged.get(path) ?? " ") + " " + path),
+    ...tracked.map((path) => {
+      const conflict = Object.hasOwn(conflicts, path) ? conflicts[path] : undefined;
+      const code = conflict ? (conflict.base ? "UU" : "AA") : (staged.get(path) ?? " ") + (unstaged.get(path) ?? " ");
+      return code + " " + path;
+    }),
     ...untracked.map((path) => "?? " + path),
   ];
 }

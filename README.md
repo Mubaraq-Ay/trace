@@ -19,10 +19,14 @@ Install dependencies with `npm ci` and start the development server with `npm ru
 | `git diff <from> <to>` | Compare two commit trees. Use branch names, commit IDs, `HEAD`, or `HEAD^`. |
 | `git branch` | List local branch references and mark the current branch. |
 | `git branch <name>` | Create a branch at the current commit. |
+| `git switch <branch>` | Switch symbolic HEAD to an existing branch and reconcile the index and working files. |
+| `git merge <branch>` | Recognize already-merged history, fast-forward, or combine two branch tips with a common base. |
 
 The sandbox provides two editable UTF-8 files in the repository root. It supports one file per add command and single-line quoted commit messages. The simulation uses standard Git object serialization with SHA-1 object IDs, a fixed example identity, and UTC timestamps. Use HTTPS or localhost for the browser's Web Crypto API.
 
-The playground models a local repository in browser memory. Closing or reloading the page starts a fresh example. File creation, nested paths, deletion, switches, merges, hooks, remotes, and other command options are outside the current command set. Playback presents conceptual steps through a command's effects. Real Git manages details such as index locks and on-disk storage separately.
+The playground models a local repository in browser memory. Closing or reloading the page starts a fresh example. File creation, nested paths, deletion, detached HEAD, merge options, hooks, remotes, and other command options are outside the current command set. Playback presents conceptual steps through a command's effects. Real Git manages details such as index locks and on-disk storage separately.
+
+Trace teaches text merges with a single common base. Its line comparison and conflict hunk boundaries can differ from Git's merge strategy. For a conflict, edit the marked file, stage it with `git add <file>`, then run `git commit -m "Resolve merge"`. The index view exposes the available stages and the two parent links appear in the history. Reset the workspace to start the exercise over.
 
 ## Code layout
 

@@ -1,6 +1,8 @@
-import { localBranches, type IndexEntry, type RepositoryState } from "./repository";
+import { commitEntries, localBranches, type IndexEntry, type RepositoryState } from "./repository";
 
 import { compareCommits, shortStatus, stagedChanges, unstagedChanges, type Comparison } from "./changes";
+
+import { mergeRelationship, threeWayMerge, updateFiles } from "./merge";
 
 type Focus = "references" | "index" | "objects" | "history";
 
@@ -72,14 +74,16 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
   const branch = /^git\s+branch(?:\s+(\S+))?$/.exec(command);
   const status = /^git\s+status(?:\s+--short)?$/.test(command);
   const diff = /^git\s+diff(?:\s+(\S+)(?:\s+(\S+))?)?$/.exec(command);
-  if (!add && !commit && !branch && !status && !diff) throw new Error("Try a command from the suggestions below.");
+  const switchBranch = /^git\s+switch\s+([^\s-]\S*)$/.exec(command);
+  const merge = /^git\s+merge\s+([^\s-]\S*)$/.exec(command);
+  if (!add && !commit && !branch && !status && !diff && !switchBranch && !merge) throw new Error("Try a command from the suggestions below.");
   if (!state.head) throw new Error("Initialize the repository with git init first.");
 
   if (status) {
     const output = shortStatus(state);
     return {
       purpose: "See which files changed.",
-      why: "Trace shows short status: the first column compares HEAD with the index; the second compares the index with the working copy. A means added, M means modified, D means deleted, and ?? means untracked.",
+      why: "Trace shows short status: the first column compares HEAD with the index; the second compares the index with the working copy. A means added, M means modified, D means deleted, and ?? means untracked. UU and AA mark unresolved paths.",
       steps: [{ detail: output.length ? "Git compares the snapshots and checks for untracked files." : "The working directory and index are clean.", state }],
       output,
       outputLabel: "Short status",
@@ -88,6 +92,9 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
 
   if (diff) {
     const [, from, to] = diff;
+    if (!to && state.merge && Object.keys(state.merge.conflicts).length) {
+      throw new Error("Inspect the conflict stages in the index. Stage each resolution before running this diff in Trace.");
+    }
     let comparison: Comparison;
     if (!from) {
       comparison = { from: "Index", to: "Working directory", files: unstagedChanges(state) };
@@ -105,6 +112,67 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
         : "This shows what the index would contribute to the next commit.",
       steps: [{ detail: "Git compares file contents from the two snapshots.", state }],
       comparison,
+    };
+  }
+
+  if (switchBranch) {
+    if (state.merge) throw new Error("Finish the current merge before switching branches.");
+    const ref = "refs/heads/" + switchBranch[1];
+    const target = state.refs[ref];
+    if (!target) throw new Error("No local branch named " + switchBranch[1] + ".");
+    return {
+      purpose: "Switch the workspace to " + switchBranch[1] + ".",
+      why: "Switching changes which branch HEAD names. Git updates the index and working files where the branch snapshots differ.",
+      steps: [before, {
+        detail: "HEAD now names " + ref + ". The branch tips keep their commit IDs.",
+        state: { ...updateFiles(state, commitEntries(state, target)), head: ref },
+        focus: "references",
+      }],
+    };
+  }
+
+  if (merge) {
+    if (state.merge) throw new Error("Finish the current merge before starting another.");
+    const name = merge[1];
+    const target = state.refs["refs/heads/" + name];
+    const current = state.refs[state.head];
+    if (!current || !target) throw new Error("Both branches need a commit before merging in Trace.");
+    const relationship = mergeRelationship(state, current, target);
+    const purpose = "Merge " + name + " into the current branch.";
+    if (relationship.kind === "up-to-date") {
+      return { purpose, why: "The target commit is already reachable from HEAD.", steps: [{ detail: "Already up to date.", state }] };
+    }
+    if (stagedChanges(state).length) throw new Error("Commit the staged changes before merging.");
+    if (relationship.kind === "fast-forward") {
+      const updated = updateFiles(state, commitEntries(state, target));
+      return {
+        purpose,
+        why: "The current commit is an ancestor of the target. The branch advances without making a new commit.",
+        steps: [before, {
+          detail: "Git updates the files and index and advances the current branch to the existing target commit.",
+          state: { ...updated, refs: { ...state.refs, [state.head]: target } },
+          focus: "history",
+        }],
+      };
+    }
+    const combined = await threeWayMerge(state, relationship.base, current, target, name, (content) => objectId("blob", encode.encode(content)));
+    if (Object.keys(combined.merge.conflicts).length) {
+      return {
+        purpose,
+        why: "Resolve each marked file in the editor, stage the resolution, and commit to finish the merge.",
+        steps: [before, {
+          detail: "The merge stopped at a conflict. HEAD stays in place. The index records the available base, current, and incoming blob versions.",
+          state: combined,
+          focus: "index",
+        }],
+      };
+    }
+    const committed = await recordCommit(combined, "Merge branch '" + name + "'", now);
+    return {
+      ...committed,
+      purpose,
+      why: "Git combines changes from a common base and records both branch tips as parents.",
+      steps: [before, { detail: "The changes from both branches combined cleanly in the index.", state: combined, focus: "index" }, ...committed.steps.slice(1)],
     };
   }
 
@@ -144,6 +212,8 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
     const content = state.workingDirectory[path];
     const id = await objectId("blob", encode.encode(content));
     const existed = Object.hasOwn(state.objects, id);
+    const conflictEntries = state.merge ? { ...state.merge.conflicts } : undefined;
+    if (conflictEntries) delete conflictEntries[path];
     const withBlob: RepositoryState = { ...state, objects: { ...state.objects, [id]: { type: "blob", content } } };
     return {
       purpose: "Stage a snapshot of " + path + " for the next commit.",
@@ -154,7 +224,11 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
         focus: "objects",
       }, {
         detail: "The index records the path, file mode, and blob ID. Commit history stays the same.",
-        state: { ...withBlob, index: { ...state.index, [path]: { mode: "100644", objectId: id } } },
+        state: {
+          ...withBlob,
+          index: { ...state.index, [path]: { mode: "100644", objectId: id } },
+          merge: state.merge && conflictEntries ? { ...state.merge, conflicts: conflictEntries } : undefined,
+        },
         focus: "index",
       }],
     };
@@ -162,21 +236,29 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
 
   const message = (commit?.[1] ?? commit?.[2] ?? "").replace(/[ \t]+$/, "");
   if (!message || message.includes("\0")) throw new Error("Enter a non-empty commit message.");
+  return recordCommit(state, message, now);
+}
+
+async function recordCommit(state: RepositoryState, message: string, now: Date): Promise<CommandResult> {
+  if (!state.head) throw new Error("Initialize the repository with git init first.");
+  if (state.merge && Object.keys(state.merge.conflicts).length) throw new Error("Stage the resolution for every merge conflict before committing.");
+  const before = { detail: "Repository state before the command.", state };
   const entries = Object.entries(state.index).sort(([left], [right]) => left < right ? -1 : Number(left > right));
-  if (!entries.length) throw new Error("There are no staged changes. Stage a file with git add first.");
+  if (!entries.length && !state.merge) throw new Error("There are no staged changes. Stage a file with git add first.");
   const tree = await objectId("tree", treeBytes(entries));
   const parentId = state.refs[state.head];
   const parent = parentId ? state.objects[parentId] : undefined;
-  if (parent?.type === "commit" && parent.tree === tree) throw new Error("The index matches HEAD. Stage a change before committing.");
+  if (!state.merge && parent?.type === "commit" && parent.tree === tree) throw new Error("The index matches HEAD. Stage a change before committing.");
   const withTree: RepositoryState = { ...state, objects: { ...state.objects, [tree]: { type: "tree", entries } } };
   const identity = "Trace <trace@example.com> " + Math.floor(now.getTime() / 1000) + " +0000";
   const lines = ["tree " + tree];
   if (parentId) lines.push("parent " + parentId);
+  if (state.merge) lines.push("parent " + state.merge.target);
   lines.push("author " + identity, "committer " + identity, "", message, "");
   const id = await objectId("commit", encode.encode(lines.join("\n")));
   const withCommit: RepositoryState = {
     ...withTree,
-    objects: { ...withTree.objects, [id]: { type: "commit", tree, parent: parentId, message, identity } },
+    objects: { ...withTree.objects, [id]: { type: "commit", tree, parent: parentId, mergeParent: state.merge?.target, message, identity } },
   };
 
   return {
@@ -187,14 +269,14 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
       state: withTree,
       focus: "objects",
     }, {
-      detail: parentId
+      detail: state.merge ? "The merge commit records both branch tips as parents." : parentId
         ? "The commit records its tree, parent, author, committer, and message."
         : "The root commit records its tree, author, committer, and message. It has no parent.",
       state: withCommit,
       focus: "objects",
     }, {
       detail: "Git advances the current branch to the new commit. HEAD still names the branch and the index retains its entries.",
-      state: { ...withCommit, refs: { ...state.refs, [state.head]: id } },
+      state: { ...withCommit, merge: undefined, refs: { ...state.refs, [state.head]: id } },
       focus: "history",
     }],
   };

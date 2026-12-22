@@ -32,6 +32,15 @@ export default function Playground() {
           <li>Predict which branch moved. Run <code>git branch</code>, then check the graph and the asterisk in the branch listing.</li>
         </ol>
       </details>
+      <details className="mt-5 rounded-lg border border-line bg-panel p-4 text-sm">
+        <summary className="cursor-pointer font-semibold">Try it: merge two edits to the same line</summary>
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-muted">
+          <li>Reset, commit the staged file, run <code>git branch topic</code>, and switch with <code>git switch topic</code>.</li>
+          <li>Change the heading in <code>index.html</code>, stage it, and commit. Then run <code>git switch main</code>.</li>
+          <li>Give the heading a different value, stage it, commit, and run <code>git merge topic</code>.</li>
+          <li>Inspect the index stages and choose the final heading in the editor. Remove the conflict markers, stage the file, and commit to see both parents in the graph.</li>
+        </ol>
+      </details>
       <section className="mt-10" aria-labelledby="walkthrough-title">
         <h2 id="walkthrough-title" className="text-2xl">How staging works</h2>
         <RepositoryPreview />
