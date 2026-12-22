@@ -49,7 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/#how-it-works" className="nav-link">How it works</Link>
             <Link href="/guide" className="nav-link">Guide</Link>
             <Link href="/playground" className="nav-link">Playground</Link>
-            <a href="https://github.com/" className="nav-link">GitHub <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} className="inline" aria-hidden="true" /></a>
+            <a href="https://github.com/mubaraq-ay/trace" className="nav-link">GitHub <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} className="inline" aria-hidden="true" /></a>
           </nav>
         </footer>
       </body>
