@@ -1,12 +1,38 @@
 # Trace
 
-Trace is a browser-based playground for exploring Git objects, the index, and references.
+**See what happens beneath the surface of Git.**
+
+Trace is an interactive Git playground. Run a simulated command, step through its effects, and follow links between branches, commits, trees, and blobs. The simulation runs entirely in your browser and keeps its own workspace.
 
 ## Run locally
 
-Install dependencies with `npm ci` and start the development server with `npm run dev`. On Windows PowerShell, use `npm.cmd` if script execution is disabled. Run `npm run build` and `npm run typecheck` to verify the application.
+From the repository root, use Node.js 22 and npm.
 
-Open **Guide** in the site navigation or visit [`/guide`](http://localhost:3000/guide) on the local development server for the first-commit walkthrough and command reference.
+```sh
+npm ci
+npm run dev
+```
+
+Open [the playground](http://localhost:3000/playground) or the [in-app guide](http://localhost:3000/guide). On Windows PowerShell, use `npm.cmd` in place of `npm` if script execution is disabled.
+
+## Try your first commit
+
+Enter these Git commands in the **playground command field**.
+
+1. Choose **Start from scratch**, run `git init`, and finish the walkthrough.
+2. Run `git add index.html`. Choose **Show result**, then edit the heading in the working file.
+3. Run `git commit -m "First snapshot"`. In **Commit history**, select the branch tip, follow **Tree**, and open the blob for `index.html`. It contains the heading you staged.
+4. Run `git diff` to see the newer heading in the working directory. Use **Reset workspace** to return to the starter example.
+
+Use **Next step**, **Play steps**, or **Compare before and after** to inspect an operation before moving on.
+
+## Verify changes
+
+```sh
+npm run build
+npm run typecheck
+```
+
 
 ## Playground commands
 
