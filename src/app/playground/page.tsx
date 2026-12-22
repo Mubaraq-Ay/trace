@@ -8,7 +8,7 @@ export default function Playground() {
   return (
     <main id="content" className="frame playground">
       <h1>Playground</h1>
-      <p className="lede">Edit a file and compare it with the snapshot Git has staged. The example starts with one staged file and an empty commit history.</p>
+      <p className="lede">Try a command and step through the repository changes. Edit index.html before your first commit to see which version Git records.</p>
       <PlaygroundWorkspace />
       <section className="mt-10" aria-labelledby="walkthrough-title">
         <h2 id="walkthrough-title" className="text-2xl">How staging works</h2>

@@ -3,17 +3,21 @@ type BlobObject = {
   content: string;
 };
 
-type IndexEntry = {
+export type IndexEntry = {
   mode: "100644";
   objectId: string;
 };
 
+type GitObject = BlobObject
+  | { type: "tree"; entries: [string, IndexEntry][] }
+  | { type: "commit"; tree: string; parent?: string; message: string; identity: string };
+
 export type RepositoryState = {
   workingDirectory: Record<string, string>;
   index: Record<string, IndexEntry>;
-  objects: Record<string, BlobObject>;
+  objects: Record<string, GitObject>;
   refs: Record<string, string>;
-  head: string;
+  head: string | null;
 };
 
 const starterHtml = "<h1>Hello Git</h1>\n";
@@ -33,6 +37,15 @@ export function createExampleRepository(): RepositoryState {
   };
 }
 
+export function createUninitializedWorkspace(): RepositoryState {
+  return { ...createExampleRepository(), index: {}, objects: {}, head: null };
+}
+
+export function stagedContent(state: RepositoryState, entry: IndexEntry) {
+  const object = state.objects[entry.objectId];
+  return object?.type === "blob" ? object.content : undefined;
+}
+
 export function editWorkingFile(state: RepositoryState, path: string, content: string): RepositoryState {
   return {
     ...state,
@@ -43,7 +56,7 @@ export function editWorkingFile(state: RepositoryState, path: string, content: s
 export function workingFileStatus(state: RepositoryState, path: string) {
   const entry = state.index[path];
   if (!entry) return "Untracked";
-  return state.workingDirectory[path] === state.objects[entry.objectId].content
+  return state.workingDirectory[path] === stagedContent(state, entry)
     ? "Matches index"
     : "Edited after staging";
 }
