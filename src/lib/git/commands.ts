@@ -1,10 +1,12 @@
-import { commitEntries, localBranches, type IndexEntry, type RepositoryState } from "./repository";
+import { commitEntries, headId, localBranches, moveCurrentBranch, recordReflog, resolveCommit, type IndexEntry, type RepositoryState } from "./repository";
 
 import { compareCommits, shortStatus, stagedChanges, unstagedChanges, type Comparison } from "./changes";
 
 import { mergeRelationship, threeWayMerge, updateFiles } from "./merge";
 
-type Focus = "references" | "index" | "objects" | "history";
+import { resetSnapshots, restorePath, type ResetMode } from "./undo";
+
+type Focus = "references" | "index" | "objects" | "history" | "working";
 
 export type CommandStep = { detail: string; state: RepositoryState; focus?: Focus };
 export type CommandResult = { purpose: string; why: string; steps: CommandStep[]; output?: string[]; outputLabel?: string; comparison?: Comparison };
@@ -76,8 +78,64 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
   const diff = /^git\s+diff(?:\s+(\S+)(?:\s+(\S+))?)?$/.exec(command);
   const switchBranch = /^git\s+switch\s+([^\s-]\S*)$/.exec(command);
   const merge = /^git\s+merge\s+([^\s-]\S*)$/.exec(command);
-  if (!add && !commit && !branch && !status && !diff && !switchBranch && !merge) throw new Error("Try a command from the suggestions below.");
+  const restore = /^git\s+restore\s+(?:(--staged)\s+)?(?:--\s+)?([^\s-]\S*)$/.exec(command);
+  const reset = /^git\s+reset(?:\s+--(soft|mixed|hard))?(?:\s+([^\s-]\S*))?$/.exec(command);
+  const reflog = /^git\s+reflog(?:\s+show(?:\s+([^\s-]\S*))?)?$/.exec(command);
+  if (!add && !commit && !branch && !status && !diff && !switchBranch && !merge && !restore && !reset && !reflog) throw new Error("Try a command from the suggestions below.");
   if (!state.head) throw new Error("Initialize the repository with git init first.");
+
+  if (restore) {
+    const [, staged, path] = restore;
+    return {
+      purpose: "Restore " + path + (staged ? " in the index." : " in the working directory."),
+      why: staged ? "Restoring the index from HEAD can unstage changes while keeping your working edits."
+        : "Restoring the working copy from the index discards its unstaged edits.",
+      steps: [before, {
+        detail: staged ? "Git updates the index entry from HEAD. The working file stays as it was."
+          : "Git copies the staged contents to the working file. The index and branch tip stay as they were.",
+        state: restorePath(state, path, Boolean(staged)),
+        focus: staged ? "index" : "working",
+      }],
+    };
+  }
+
+  if (reset) {
+    const mode = (reset[1] ?? "mixed") as ResetMode;
+    const revision = reset[2] ?? "HEAD";
+    const oldTip = headId(state);
+    const target = !reset[2] && !oldTip ? undefined : resolveCommit(state, revision);
+    const snapshots = resetSnapshots(state, mode, target);
+    const withOrigHead = { ...snapshots, origHead: oldTip };
+    const next = target ? moveCurrentBranch(withOrigHead, target, "reset: moving to " + revision) : withOrigHead;
+    const stepDetail = mode === "soft" ? "A soft reset keeps both the index and the working files."
+      : mode === "mixed" ? "A mixed reset replaces the index. Working files keep their contents."
+      : "A hard reset replaces the index and tracked working files. Unrelated untracked files remain.";
+    return {
+      purpose: "Reset the current branch with --" + mode + ".",
+      why: "Git retains stored commits. The reflog can help you find a previous tip. It does not record discarded working edits.",
+      steps: [before, {
+        detail: target ? "The branch now points to " + target.slice(0, 7) + ". " + stepDetail
+          : "The branch is still unborn. " + stepDetail,
+        state: next,
+        focus: mode === "soft" ? "references" : mode === "mixed" ? "index" : "working",
+      }],
+    };
+  }
+
+  if (reflog) {
+    const name = reflog[1] ?? "HEAD";
+    const ref = name === "HEAD" ? name : "refs/heads/" + name;
+    if (name !== "HEAD" && !Object.hasOwn(state.refs, ref)) throw new Error("No local branch named " + name + ".");
+    const output = (state.reflogs[ref] ?? []).map(({ id, action }, index) =>
+      id.slice(0, 7) + " " + name + "@{" + index + "}: " + action);
+    return {
+      purpose: "Read the local reflog for " + name + ".",
+      why: "Reflog selectors name earlier reference positions, including commits no longer visible on the branch.",
+      steps: [{ detail: output.length ? "The newest entry is first." : "There are no recorded movements yet.", state }],
+      output,
+      outputLabel: "Reflog",
+    };
+  }
 
   if (status) {
     const output = shortStatus(state);
@@ -125,7 +183,10 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
       why: "Switching changes which branch HEAD names. Git updates the index and working files where the branch snapshots differ.",
       steps: [before, {
         detail: "HEAD now names " + ref + ". The branch tips keep their commit IDs.",
-        state: { ...updateFiles(state, commitEntries(state, target)), head: ref },
+        state: recordReflog(
+          { ...updateFiles(state, commitEntries(state, target)), head: ref },
+          "HEAD", target, "checkout: moving from " + state.head.slice("refs/heads/".length) + " to " + switchBranch[1],
+        ),
         focus: "references",
       }],
     };
@@ -140,7 +201,7 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
     const relationship = mergeRelationship(state, current, target);
     const purpose = "Merge " + name + " into the current branch.";
     if (relationship.kind === "up-to-date") {
-      return { purpose, why: "The target commit is already reachable from HEAD.", steps: [{ detail: "Already up to date.", state }] };
+      return { purpose, why: "The target commit is already reachable from HEAD.", steps: [{ detail: "Already up to date.", state: { ...state, origHead: current } }] };
     }
     if (stagedChanges(state).length) throw new Error("Commit the staged changes before merging.");
     if (relationship.kind === "fast-forward") {
@@ -150,12 +211,12 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
         why: "The current commit is an ancestor of the target. The branch advances without making a new commit.",
         steps: [before, {
           detail: "Git updates the files and index and advances the current branch to the existing target commit.",
-          state: { ...updated, refs: { ...state.refs, [state.head]: target } },
+          state: moveCurrentBranch({ ...updated, origHead: current }, target, "merge " + name + ": Fast-forward"),
           focus: "history",
         }],
       };
     }
-    const combined = await threeWayMerge(state, relationship.base, current, target, name, (content) => objectId("blob", encode.encode(content)));
+    const combined = await threeWayMerge({ ...state, origHead: current }, relationship.base, current, target, name, (content) => objectId("blob", encode.encode(content)));
     if (Object.keys(combined.merge.conflicts).length) {
       return {
         purpose,
@@ -167,7 +228,7 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
         }],
       };
     }
-    const committed = await recordCommit(combined, "Merge branch '" + name + "'", now);
+    const committed = await recordCommit(combined, "Merge branch '" + name + "'", now, "merge " + name + ": Merge made by the 'ort' strategy.");
     return {
       ...committed,
       purpose,
@@ -200,7 +261,7 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
       why: "The new branch keeps pointing to this commit as later commits advance the current branch.",
       steps: [before, {
         detail: "Git writes " + ref + " pointing to " + tip.slice(0, 7) + ". HEAD still names " + state.head.slice("refs/heads/".length) + ".",
-        state: { ...state, refs: { ...state.refs, [ref]: tip } },
+        state: recordReflog({ ...state, refs: { ...state.refs, [ref]: tip } }, ref, tip, "branch: Created from " + state.head.slice("refs/heads/".length)),
         focus: "history",
       }],
     };
@@ -239,7 +300,7 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
   return recordCommit(state, message, now);
 }
 
-async function recordCommit(state: RepositoryState, message: string, now: Date): Promise<CommandResult> {
+async function recordCommit(state: RepositoryState, message: string, now: Date, reflogAction?: string): Promise<CommandResult> {
   if (!state.head) throw new Error("Initialize the repository with git init first.");
   if (state.merge && Object.keys(state.merge.conflicts).length) throw new Error("Stage the resolution for every merge conflict before committing.");
   const before = { detail: "Repository state before the command.", state };
@@ -276,7 +337,8 @@ async function recordCommit(state: RepositoryState, message: string, now: Date):
       focus: "objects",
     }, {
       detail: "Git advances the current branch to the new commit. HEAD still names the branch and the index retains its entries.",
-      state: { ...withCommit, merge: undefined, refs: { ...state.refs, [state.head]: id } },
+      state: moveCurrentBranch({ ...withCommit, merge: undefined }, id,
+        reflogAction ?? (state.merge ? "commit (merge): " : parentId ? "commit: " : "commit (initial): ") + message),
       focus: "history",
     }],
   };

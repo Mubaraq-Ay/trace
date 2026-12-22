@@ -28,6 +28,17 @@ The playground models a local repository in browser memory. Closing or reloading
 
 Trace teaches text merges with a single common base. Its line comparison and conflict hunk boundaries can differ from Git's merge strategy. For a conflict, edit the marked file, stage it with `git add <file>`, then run `git commit -m "Resolve merge"`. The index view exposes the available stages and the two parent links appear in the history. Reset the workspace to start the exercise over.
 
+## Undo and recovery
+
+| Command | Effect |
+| --- | --- |
+| `git restore <file>` | Replace the working file with the indexed version. |
+| `git restore --staged <file>` | Restore the index entry from HEAD while preserving the working file. |
+| `git reset [--soft\|--mixed\|--hard] [<commit>]` | Move the current branch. Soft preserves the index and working files, mixed replaces the index, and hard also replaces tracked working files. The default mode is mixed. |
+| `git reflog` or `git reflog show <branch>` | Show the local HEAD or branch log in newest-first order. |
+
+Trace supports `HEAD@{n}`, branch reflog selectors such as `main@{1}`, and `ORIG_HEAD` as commit targets. The reflog can recover the position of commits. It does not store working edits that were never recorded. Restore supports one literal path at a time.
+
 ## Code layout
 
 - `src/lib/git/repository.ts` defines repository state and read helpers.

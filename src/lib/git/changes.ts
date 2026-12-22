@@ -1,4 +1,4 @@
-import { commitEntries, stagedContent, type RepositoryState } from "./repository";
+import { commitEntries, headId, resolveCommit, stagedContent, type RepositoryState } from "./repository";
 
 type Snapshot = Record<string, string>;
 export type FileChange = { path: string; before: string | undefined; after: string | undefined };
@@ -26,8 +26,8 @@ function compare(before: Snapshot, after: Snapshot): FileChange[] {
   });
 }
 
-function headId(state: RepositoryState) {
-  return state.head ? state.refs[state.head] : undefined;
+export function compareWorkingFiles(before: RepositoryState, after: RepositoryState): Comparison {
+  return { from: "Working files before", to: "Working files after", files: compare(before.workingDirectory, after.workingDirectory) };
 }
 
 export function unstagedChanges(state: RepositoryState) {
@@ -60,20 +60,6 @@ export function shortStatus(state: RepositoryState) {
     }),
     ...untracked.map((path) => "?? " + path),
   ];
-}
-
-function resolveCommit(state: RepositoryState, revision: string) {
-  const tip = headId(state);
-  const head = tip ? state.objects[tip] : undefined;
-  const named = revision === "HEAD" ? tip
-    : revision === "HEAD^" && head?.type === "commit" ? head.parent
-    : state.refs["refs/heads/" + revision];
-  if (named) return named;
-  if (/^[a-f0-9]{4,40}$/i.test(revision)) {
-    const matches = Object.keys(state.objects).filter((id) => id.startsWith(revision.toLowerCase()));
-    if (matches.length === 1 && state.objects[matches[0]].type === "commit") return matches[0];
-  }
-  throw new Error("Cannot resolve commit " + revision + ".");
 }
 
 export function compareCommits(state: RepositoryState, from: string, to: string): Comparison {

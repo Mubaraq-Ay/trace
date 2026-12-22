@@ -34,7 +34,8 @@ export function PlaygroundWorkspace() {
   const suggestions = repository.head
     ? [
         "git status", "git diff", "git diff --staged", ...(activePath ? ["git add " + activePath] : []),
-        'git commit -m "Save snapshot"', "git branch",
+        'git commit -m "Save snapshot"', "git branch", "git reflog",
+        ...(activePath && Object.hasOwn(repository.index, activePath) ? ["git restore " + activePath] : []),
         ...(tip && !otherBranches.some((branch) => branch.name === "lesson") && branch !== "lesson" ? ["git branch lesson"] : []),
         ...otherBranches.flatMap((entry) => ["git switch " + entry.name, "git merge " + entry.name]),
         ...(tipObject?.type === "commit" && tipObject.parent ? ["git diff HEAD^ HEAD"] : []),
@@ -120,7 +121,7 @@ export function PlaygroundWorkspace() {
       </div>
 
       <div className="grid layout:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <section className="min-w-0 border-b border-line p-4 sm:p-5 layout:border-r layout:border-b-0" aria-labelledby="files-title">
+        <section className={"min-w-0 border-b border-line p-4 sm:p-5 layout:border-r layout:border-b-0" + highlight("working")} aria-labelledby="files-title">
           <h3 id="files-title" className="font-semibold">Working directory</h3>
           <ul className="my-3 grid gap-1.5">
             {files.map((path) => (

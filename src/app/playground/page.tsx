@@ -41,6 +41,16 @@ export default function Playground() {
           <li>Inspect the index stages and choose the final heading in the editor. Remove the conflict markers, stage the file, and commit to see both parents in the graph.</li>
         </ol>
       </details>
+      <details className="mt-5 rounded-lg border border-line bg-panel p-4 text-sm">
+        <summary className="cursor-pointer font-semibold">Try it: recover an earlier branch tip</summary>
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-muted">
+          <li>Reset the workspace and commit the staged file with <code>git commit -m "First snapshot"</code>.</li>
+          <li>Edit <code>index.html</code>, stage it, and create a second commit.</li>
+          <li>Run <code>git reset --soft HEAD^</code>. Check the history and the index. Which one still contains the second version?</li>
+          <li>Run <code>git reflog</code>, then <code>git reset --soft HEAD@{1}</code> to move the branch back to the second commit.</li>
+        </ol>
+        <p className="mt-2 text-muted">The reflog records commit positions. Working edits discarded by restore or a hard reset may be lost.</p>
+      </details>
       <section className="mt-10" aria-labelledby="walkthrough-title">
         <h2 id="walkthrough-title" className="text-2xl">How staging works</h2>
         <RepositoryPreview />

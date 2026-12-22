@@ -4,12 +4,21 @@ import { useEffect, useState } from "react";
 import type { CommandResult } from "../lib/git/commands";
 import type { RepositoryState } from "../lib/git/repository";
 
+import { compareWorkingFiles } from "../lib/git/changes";
 import { VisualDiff } from "./visual-diff";
 
 function describeChanges(before: RepositoryState, after: RepositoryState) {
   const rows: { label: string; before: string; after: string }[] = [];
   if (before.head !== after.head) {
     rows.push({ label: "HEAD", before: before.head ?? "Uninitialized", after: after.head ?? "Uninitialized" });
+  }
+  if (before.origHead !== after.origHead) {
+    rows.push({ label: "ORIG_HEAD", before: before.origHead ?? "Unset", after: after.origHead ?? "Unset" });
+  }
+  const previousLog = before.reflogs.HEAD ?? [];
+  const nextLog = after.reflogs.HEAD ?? [];
+  if (previousLog.length !== nextLog.length) {
+    rows.push({ label: "Latest HEAD reflog entry", before: previousLog[0]?.action ?? "No entries", after: nextLog[0]?.action ?? "No entries" });
   }
   for (const ref of new Set([...Object.keys(before.refs), ...Object.keys(after.refs)])) {
     if (before.refs[ref] !== after.refs[ref]) {
@@ -36,7 +45,10 @@ export function CommandWalkthrough({ command, result, stepIndex, onStep }: {
   const [playing, setPlaying] = useState(false);
   const lastIndex = result.steps.length - 1;
   const atResult = stepIndex === lastIndex;
-  const changes = describeChanges(result.steps[0].state, result.steps[lastIndex].state);
+  const before = result.steps[0].state;
+  const after = result.steps[lastIndex].state;
+  const changes = describeChanges(before, after);
+  const workingFiles = compareWorkingFiles(before, after);
 
   useEffect(() => {
     if (!playing || atResult) return;
@@ -77,7 +89,9 @@ export function CommandWalkthrough({ command, result, stepIndex, onStep }: {
       )}
       <details className="mt-3 border-t border-line pt-3 text-sm">
         <summary className="cursor-pointer font-medium">Compare before and after</summary>
-        {changes.length === 0 ? <p className="mt-2 text-muted">This command left the displayed repository state unchanged.</p> : (
+        {changes.length === 0 && workingFiles.files.length === 0 && <p className="mt-2 text-muted">This command left the displayed repository state unchanged.</p>}
+        {workingFiles.files.length > 0 && <VisualDiff comparison={workingFiles} />}
+        {changes.length > 0 && (
           <ul className="mt-2 grid gap-2">
             {changes.map((change) => (
               <li key={change.label + change.after} className="rounded-md border border-line p-2">
