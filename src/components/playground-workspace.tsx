@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ReplayIcon } from "@hugeicons/core-free-icons";
 import { createExampleRepository, createUninitializedWorkspace, editWorkingFile, localBranches, stagedContent, workingFileStatus } from "../lib/git/repository";
@@ -9,6 +9,8 @@ import { runCommand, type CommandResult } from "../lib/git/commands";
 import { CommitHistory } from "./commit-history";
 import { CommandWalkthrough } from "./command-walkthrough";
 import { GitTerm } from "./git-term";
+
+import { ObjectExplorer } from "./object-explorer";
 
 const firstPath = "index.html";
 
@@ -22,6 +24,18 @@ export function PlaygroundWorkspace() {
   const [stepIndex, setStepIndex] = useState(0);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
+  const [objectTrail, setObjectTrail] = useState<string[]>([]);
+  const objectHeading = useRef<HTMLHeadingElement>(null);
+
+  function inspectObject(id: string, keepTrail = false) {
+    setObjectTrail((trail) => keepTrail && trail.at(-1) === id ? trail : keepTrail ? [...trail, id] : [id]);
+    objectHeading.current?.focus();
+  }
+
+  function goBackObject() {
+    setObjectTrail((trail) => trail.slice(0, -1));
+    objectHeading.current?.focus();
+  }
   const step = result?.steps[stepIndex];
   const inspecting = result !== undefined && stepIndex < result.steps.length - 1;
   const repository = step?.state ?? current;
@@ -69,6 +83,7 @@ export function PlaygroundWorkspace() {
     setError("");
     setInput("");
     setSelectedPath(firstPath);
+    setObjectTrail([]);
     setNotice("Workspace reset.");
   }
 
@@ -162,13 +177,13 @@ export function PlaygroundWorkspace() {
             {repository.merge && (
               <div className="my-2 rounded border border-highlight-line p-2 text-sm">
                 <p className="font-semibold">Merge in progress</p>
-                <p className="mt-1 text-muted">MERGE_HEAD → <code>{repository.merge.target.slice(0, 7)}</code></p>
+                <p className="mt-1 text-muted">MERGE_HEAD → <button type="button" className="cursor-pointer font-mono text-accent underline" onClick={() => inspectObject(repository.merge!.target)}>{repository.merge.target.slice(0, 7)}</button></p>
                 {Object.entries(repository.merge.conflicts).map(([path, stages]) => (
                   <details key={path} className="mt-2">
                     <summary className="cursor-pointer"><code>{path}</code> · Unmerged</summary>
                     <ul className="mt-1 text-xs wrap-anywhere text-muted">
                       {([[1, "Base", stages.base], [2, "Current", stages.ours], [3, "Incoming", stages.theirs]] as const).map(([stage, label, entry]) => entry && (
-                        <li key={stage}>Stage {stage} · {label} · <code>{entry.objectId}</code></li>
+                        <li key={stage}>Stage {stage} · {label} · <button type="button" className="cursor-pointer text-left font-mono text-accent underline" onClick={() => inspectObject(entry.objectId)}>{entry.objectId}</button></li>
                       ))}
                     </ul>
                   </details>
@@ -183,7 +198,9 @@ export function PlaygroundWorkspace() {
                     <code>{path}</code> <span className="text-xs text-muted">· Index entry</span>
                   </summary>
                   <div className="border-t border-line p-3">
-                    <p className="mb-2 font-mono text-xs wrap-anywhere text-muted">{entry.mode} · {entry.objectId}</p>
+                    <p className="mb-2 font-mono text-xs wrap-anywhere text-muted">
+                      {entry.mode} · <button type="button" className="cursor-pointer text-left text-accent underline" aria-label={"Inspect index blob for " + path} onClick={() => inspectObject(entry.objectId)}>{entry.objectId}</button>
+                    </p>
                     <pre className="rounded bg-terminal p-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap">{stagedContent(repository, entry)}</pre>
                   </div>
                 </details>
@@ -191,40 +208,18 @@ export function PlaygroundWorkspace() {
             </div>
           </section>
           <section className={"p-4 sm:p-5" + highlight("objects")} aria-labelledby="objects-title">
-            <h3 id="objects-title" className="font-semibold">Object store</h3>
+            <h3 id="objects-title" ref={objectHeading} tabIndex={-1} className="font-semibold scroll-mt-4">Object store</h3>
             <div className="flex flex-wrap gap-x-4">
               <GitTerm term="blob" />
               <GitTerm term="tree" />
               <GitTerm term="commit" />
             </div>
-            {Object.keys(repository.objects).length === 0 && <p className="mt-2 text-sm text-muted">No objects yet.</p>}
-            <ul className="mt-2 space-y-1">
-              {Object.entries(repository.objects).map(([id, object]) => (
-                <li key={id} className="font-mono text-xs wrap-anywhere text-muted">
-                  <details>
-                    <summary className="cursor-pointer">{object.type} · {id}</summary>
-                    {object.type === "blob" && <pre className="mt-1 whitespace-pre-wrap">{object.content}</pre>}
-                    {object.type === "tree" && (
-                      <ul className="mt-1">{object.entries.map(([path, entry]) => <li key={path}>{entry.mode} {path} → {entry.objectId}</li>)}</ul>
-                    )}
-                    {object.type === "commit" && (
-                      <div className="mt-1">
-                        <p>{object.message}</p>
-                        <p>Tree {object.tree}</p>
-                        {object.parent && <p>Parent {object.parent}</p>}
-                        {object.mergeParent && <p>Second parent {object.mergeParent}</p>}
-                        <p>Author and committer {object.identity}</p>
-                      </div>
-                    )}
-                  </details>
-                </li>
-              ))}
-            </ul>
+            <ObjectExplorer repository={repository} trail={objectTrail} onFollow={(id) => inspectObject(id, true)} onBack={goBackObject} />
           </section>
           <section className={"p-4 sm:p-5" + highlight("history")} aria-labelledby="history-title">
             <h3 id="history-title" className="font-semibold">Commit history</h3>
             <GitTerm term="branch" />
-            <CommitHistory repository={repository} />
+            <CommitHistory repository={repository} onInspect={inspectObject} />
           </section>
         </div>
       </div>

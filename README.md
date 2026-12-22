@@ -39,6 +39,10 @@ Trace teaches text merges with a single common base. Its line comparison and con
 
 Trace supports `HEAD@{n}`, branch reflog selectors such as `main@{1}`, and `ORIG_HEAD` as commit targets. The reflog can recover the position of commits. It does not store working edits that were never recorded. Restore supports one literal path at a time.
 
+## Inspect linked objects
+
+Select a branch label in the commit graph to inspect its tip. Follow **Tree** to see the snapshot's paths and modes, then select the blob for a path to read its contents. Commit details also link to each parent, and index entries link directly to their staged blobs. The explorer shows objects from the selected walkthrough step.
+
 ## Code layout
 
 - `src/lib/git/repository.ts` defines repository state and read helpers.

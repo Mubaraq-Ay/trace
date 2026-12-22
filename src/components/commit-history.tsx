@@ -1,6 +1,6 @@
 import { ancestors, localBranches, type RepositoryState } from "../lib/git/repository";
 
-export function CommitHistory({ repository }: { repository: RepositoryState }) {
+export function CommitHistory({ repository, onInspect }: { repository: RepositoryState; onInspect: (id: string) => void }) {
   const branches = localBranches(repository);
   const commits = ancestors(repository, branches.map((branch) => branch.tip));
 
@@ -53,7 +53,9 @@ export function CommitHistory({ repository }: { repository: RepositoryState }) {
             <ul className="mb-1 flex flex-wrap gap-1 empty:hidden" aria-label="Branch tips">
               {branches.filter((branch) => branch.tip === commit.id).map((branch) => (
                 <li key={branch.name} className="max-w-full rounded border border-highlight-line bg-highlight px-1.5 py-0.5 font-mono text-xs wrap-anywhere text-accent">
-                  {branch.current ? "HEAD → " : ""}{branch.name}
+                  <button type="button" className="cursor-pointer text-left hover:underline" aria-label={"Inspect " + branch.name + " branch tip"} onClick={() => onInspect(branch.tip)}>
+                    {branch.current ? "HEAD → " : ""}{branch.name}
+                  </button>
                 </li>
               ))}
             </ul>
@@ -62,7 +64,7 @@ export function CommitHistory({ repository }: { repository: RepositoryState }) {
                 <code className="mr-2 text-xs text-muted">{commit.id.slice(0, 7)}</code>{commit.message}
               </summary>
               <div className="space-y-1 border-t border-line p-2 font-mono text-xs wrap-anywhere text-muted">
-                <p>Commit {commit.id}</p>
+                <button type="button" className="cursor-pointer text-left text-accent underline" onClick={() => onInspect(commit.id)}>Inspect commit <code>{commit.id}</code></button>
                 <p>Tree {commit.tree}</p>
                 <p>{commit.parent ? "Parent " + commit.parent : "Root commit"}</p>
                 {commit.mergeParent && <p>Second parent {commit.mergeParent}</p>}
