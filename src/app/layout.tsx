@@ -4,6 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUpRight01Icon, GitBranchIcon } from "@hugeicons/core-free-icons";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
+import { FloatingCat } from "../components/floating-cat";
 import { ThemeToggle } from "../components/theme-toggle";
 import "./globals.css";
 
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Link href="/#how-it-works" className="nav-link">How it works</Link>
               <Link href="/playground" className="nav-link">Playground <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} className="inline" aria-hidden="true" /></Link>
               <ThemeToggle />
+              <FloatingCat />
             </nav>
           </div>
         </header>

@@ -57,6 +57,10 @@ Add the empty simulated `origin` in the workspace. Commit on `main`, then run `g
 
 The simulation keeps both repositories in memory. It models branch references and reachable objects without modeling network negotiation, tags, force pushes, or authentication.
 
+## Floating Trace cat
+
+Drag the cat with a mouse or finger. Hover, tap, or press Enter or Space with keyboard focus to wave. Use the arrow keys to move it, or hold Shift to move farther. Press Escape to hide the cat, and use **Show cat** in the header to restore it. Trace remembers its position and visibility in this browser.
+
 ## Code layout
 
 - `src/lib/git/repository.ts` defines repository state and read helpers.
