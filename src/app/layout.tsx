@@ -33,13 +33,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="site-header">
           <div className="frame header-inner">
             <Brand />
-            <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <nav aria-label="Main navigation" className="header-nav">
               <Link href="/#how-it-works" className="nav-link">How it works</Link>
               <Link href="/guide" className="nav-link">Guide</Link>
-              <Link href="/playground" className="nav-link">Playground <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} className="inline" aria-hidden="true" /></Link>
-              <ThemeToggle />
-              <FloatingCat />
+              <Link href="/playground" className="nav-link">Playground</Link>
             </nav>
+            <ThemeToggle />
           </div>
         </header>
         {children}
@@ -51,6 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/playground" className="nav-link">Playground</Link>
             <a href="https://github.com/mubaraq-ay/trace" className="nav-link">GitHub <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} className="inline" aria-hidden="true" /></a>
           </nav>
+          <FloatingCat />
         </footer>
       </body>
     </html>

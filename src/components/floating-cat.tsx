@@ -151,7 +151,7 @@ export function FloatingCat() {
           }}
           data-dragging={dragging} data-waving={waving}
           style={point ? { left: point.x, top: point.y } : undefined}
-          className={"floating-cat fixed z-20 grid size-[64px] touch-none select-none place-items-center rounded-full border border-highlight-line bg-panel shadow-md outline-offset-2 " +
+          className={"floating-cat fixed z-20 grid size-[64px] touch-none select-none place-items-center rounded-full outline-offset-2 " +
             (dragging ? "cursor-grabbing " : "cursor-grab ") + (point ? "" : "right-3 bottom-3")}>
           <span className="cat-art" aria-hidden="true">
             <span className="cat-body" />

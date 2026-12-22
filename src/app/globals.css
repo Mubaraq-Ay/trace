@@ -47,8 +47,11 @@
   .frame { @apply mx-auto w-[calc(100%-2rem)] max-w-6xl sm:w-[calc(100%-3rem)]; }
   .skip { @apply absolute top-4 left-4 z-10 -translate-y-[200%] bg-page p-2 focus:translate-y-0; }
   .site-header { @apply border-b border-line; }
-  .header-inner, .site-footer { @apply flex flex-wrap items-center justify-between gap-4 py-5; }
-  .site-footer { @apply border-t border-line; }
+  .header-inner { @apply flex items-center gap-2 py-3 sm:gap-5; }
+  .header-inner > .brand, .header-inner > .theme-toggle { @apply shrink-0; }
+  .header-nav { @apply ml-auto flex min-w-0 flex-wrap items-center justify-end gap-0.5 whitespace-nowrap sm:gap-2; }
+  .header-nav .nav-link { @apply inline-flex min-h-9 items-center rounded-md px-1.5 font-medium hover:bg-panel sm:px-3; }
+  .site-footer { @apply flex flex-wrap items-center justify-between gap-4 border-t border-line py-5; }
   .brand { @apply inline-flex items-center gap-1.5 text-lg font-semibold; }
   .nav-link { @apply text-sm text-muted hover:text-accent; }
   .hero { @apply grid items-center gap-8 py-[clamp(4rem,10vw,8rem)] layout:grid-cols-[minmax(0,.95fr)_minmax(0,1.18fr)] layout:gap-[clamp(2rem,6vw,6rem)]; }
