@@ -60,3 +60,26 @@ export function workingFileStatus(state: RepositoryState, path: string) {
     ? "Matches index"
     : "Edited after staging";
 }
+
+export function localBranches(state: RepositoryState) {
+  return Object.keys(state.refs)
+    .filter((ref) => ref.startsWith("refs/heads/"))
+    .sort()
+    .map((ref) => ({
+      name: ref.slice("refs/heads/".length),
+      tip: state.refs[ref],
+      current: ref === state.head,
+    }));
+}
+
+export function currentHistory(state: RepositoryState) {
+  const history = [];
+  let id: string | undefined = state.head ? state.refs[state.head] : undefined;
+  while (id) {
+    const object = state.objects[id];
+    if (object?.type !== "commit") break;
+    history.push({ id, ...object });
+    id = object.parent;
+  }
+  return history;
+}

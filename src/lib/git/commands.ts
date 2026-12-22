@@ -1,9 +1,9 @@
-import type { IndexEntry, RepositoryState } from "./repository";
+import { localBranches, type IndexEntry, type RepositoryState } from "./repository";
 
 type Focus = "references" | "index" | "objects" | "history";
 
 export type CommandStep = { detail: string; state: RepositoryState; focus?: Focus };
-export type CommandResult = { purpose: string; why: string; steps: CommandStep[] };
+export type CommandResult = { purpose: string; why: string; steps: CommandStep[]; output?: string[] };
 
 const encode = new TextEncoder();
 
@@ -36,6 +36,17 @@ function treeBytes(entries: [string, IndexEntry][]) {
   return bytes;
 }
 
+function isBranchName(name: string) {
+  const forbidden = " ~^:?*[\\";
+  return name !== "HEAD"
+    && !name.startsWith("-")
+    && !name.endsWith(".")
+    && !name.includes("..")
+    && !name.includes("@{")
+    && !Array.from(name).some((character) => forbidden.includes(character) || character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
+    && name.split("/").every((part) => part && !part.startsWith(".") && !part.endsWith(".lock"));
+}
+
 export async function runCommand(state: RepositoryState, input: string, now = new Date()): Promise<CommandResult> {
   const command = input.trim();
   const before = { detail: "Repository state before the command.", state };
@@ -56,8 +67,39 @@ export async function runCommand(state: RepositoryState, input: string, now = ne
 
   const add = /^git\s+add\s+([^\s]+)$/.exec(command);
   const commit = /^git\s+commit\s+-m\s+(?:"([^"\r\n]*)"|'([^'\r\n]*)')$/.exec(command);
-  if (!add && !commit) throw new Error('Try git init, git add <file>, or git commit -m "message".');
+  const branch = /^git\s+branch(?:\s+(\S+))?$/.exec(command);
+  if (!add && !commit && !branch) throw new Error('Try git init, git add <file>, git commit -m "message", or git branch [name].');
   if (!state.head) throw new Error("Initialize the repository with git init first.");
+
+  if (branch) {
+    const name = branch[1];
+    if (!name) {
+      const output = localBranches(state).map((entry) => (entry.current ? "* " : "  ") + entry.name);
+      return {
+        purpose: "List the local branches.",
+        why: "The asterisk identifies the branch that HEAD names.",
+        steps: [{ detail: output.length ? "Git reads the local branch references." : "No local branch has a commit yet.", state, focus: "history" }],
+        output,
+      };
+    }
+    if (!isBranchName(name)) throw new Error("Enter a valid local branch name.");
+    const tip = state.refs[state.head];
+    if (!tip) throw new Error("Create a commit before branching from HEAD.");
+    const ref = "refs/heads/" + name;
+    if (Object.hasOwn(state.refs, ref)) throw new Error("That branch already exists.");
+    if (Object.keys(state.refs).some((existing) => existing.startsWith(ref + "/") || ref.startsWith(existing + "/"))) {
+      throw new Error("That name conflicts with an existing branch path.");
+    }
+    return {
+      purpose: "Create a local branch at the current commit.",
+      why: "The new branch keeps pointing to this commit as later commits advance the current branch.",
+      steps: [before, {
+        detail: "Git writes " + ref + " pointing to " + tip.slice(0, 7) + ". HEAD still names " + state.head.slice("refs/heads/".length) + ".",
+        state: { ...state, refs: { ...state.refs, [ref]: tip } },
+        focus: "history",
+      }],
+    };
+  }
 
   if (add) {
     const path = add[1];

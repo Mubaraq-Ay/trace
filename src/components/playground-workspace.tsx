@@ -6,6 +6,8 @@ import { ReplayIcon } from "@hugeicons/core-free-icons";
 import { createExampleRepository, createUninitializedWorkspace, editWorkingFile, stagedContent, workingFileStatus } from "../lib/git/repository";
 import { runCommand, type CommandResult } from "../lib/git/commands";
 
+import { CommitHistory } from "./commit-history";
+
 const firstPath = "index.html";
 
 export function PlaygroundWorkspace() {
@@ -23,9 +25,8 @@ export function PlaygroundWorkspace() {
   const files = Object.keys(repository.workingDirectory);
   const branch = repository.head?.replace("refs/heads/", "");
   const tip = repository.head ? repository.refs[repository.head] : undefined;
-  const tipObject = tip ? repository.objects[tip] : undefined;
   const suggestions = repository.head
-    ? ["git add " + selectedPath, 'git commit -m "Save snapshot"']
+    ? ["git add " + selectedPath, 'git commit -m "Save snapshot"', "git branch", ...(tip ? ["git branch lesson"] : [])]
     : ["git init"];
 
   async function submitCommand(event: FormEvent<HTMLFormElement>) {
@@ -106,6 +107,9 @@ export function PlaygroundWorkspace() {
           <div className="mt-4 rounded-md border border-line p-3">
             <p className="text-sm font-semibold">{result.purpose}</p>
             <p role="status" className="mt-1 text-sm text-muted">{step?.detail}</p>
+            {result.output && result.output.length > 0 && (
+              <pre aria-label="Branch listing" className="mt-2 rounded bg-terminal p-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap">{result.output.join("\n")}</pre>
+            )}
             <p className="mt-2 text-sm text-muted">{result.why}</p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <span className="mr-2 font-mono text-xs text-muted">{stepIndex + 1} / {result.steps.length}</span>
@@ -196,7 +200,7 @@ export function PlaygroundWorkspace() {
           </section>
           <section className={"p-4 sm:p-5" + highlight("history")} aria-labelledby="history-title">
             <h3 id="history-title" className="font-semibold">Commit history</h3>
-            <p className="mt-2 text-sm wrap-anywhere text-muted">{tipObject?.type === "commit" ? tip?.slice(0, 7) + " · " + tipObject.message : "No commits yet. The first commit will record a snapshot of the index."}</p>
+            <CommitHistory repository={repository} />
           </section>
         </div>
       </div>
